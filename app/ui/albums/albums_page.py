@@ -37,6 +37,7 @@ from ...database.models import Album, Song
 from ...repositories.catalog_repository import AlbumCard, CatalogRepository
 from ...repositories.song_repository import SongFilters, SongRepository
 from ...services.music_service import MusicService, ValidationError
+from ...utils.formatters import format_duration
 from .. import icons, theme
 from ..components.cover import cover_pixmap
 from ..library.song_models import _draw_cover
@@ -461,8 +462,6 @@ class AlbumsPage(QWidget):
             self._detail_tracks.clear()
             for track in tracks:
                 number = f"{track.track_number}. " if track.track_number else ""
-                from ...utils.formatters import format_duration
-
                 duration = format_duration(track.duration_seconds)
                 item = QListWidgetItem(
                     f"{number}{track.title}  ·  {duration}"

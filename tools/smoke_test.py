@@ -112,6 +112,21 @@ def main() -> int:
             assert artists_page._stack.currentWidget() is artists_page._detail
             assert "5 música(s)" in artists_page._detail_meta.text()
 
+            # álbuns (Etapa 7): grade + detalhe com faixas
+            window.navigate("albums")
+            albums_page = window._pages.get("albums")
+            assert albums_page is not None, "página de álbuns não carregou"
+            albums_page.refresh()
+            assert len(albums_page._cards) == 1, (
+                f"esperava 1 álbum, veio {len(albums_page._cards)}"
+            )
+            assert albums_page._cards[0].song_count == 5
+            albums_page.open_album(albums_page._cards[0].id)
+            assert albums_page._stack.currentWidget() is albums_page._detail
+            assert albums_page._detail_tracks.count() == 5, (
+                f"esperava 5 faixas, veio {albums_page._detail_tracks.count()}"
+            )
+
             # biblioteca: carrega, pagina e alterna visões
             window.navigate("library")
             lib = window._pages.get("library")
