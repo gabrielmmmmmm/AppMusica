@@ -1,0 +1,30 @@
+# =============================================================
+# Music Collection Manager — dependências de runtime
+# Python 3.11+ (testado com 3.12)
+# =============================================================
+
+# Interface gráfica desktop (inclui módulos Qt SVG e QtCharts)
+PySide6>=6.7,<7
+
+# ORM e persistência (SQLite)
+SQLAlchemy>=2.0,<3
+
+# Migrações do banco de dados
+alembic>=1.13,<2
+
+# Leitura de metadados de arquivos de áudio (MP3, FLAC, OGG, M4A, WMA)
+mutagen>=1.47
+
+# Processamento de imagens (capas de álbuns/artistas)
+Pillow>=10.3
+
+# Cliente HTTP para enriquecimento online (MusicBrainz, Cover Art Archive)
+httpx>=0.27
+
+# Exportação para Excel (.xlsx)
+openpyxl>=3.1
+
+# -------------------------------------------------------------
+# Desenvolvimento / testes
+# -------------------------------------------------------------
+pytest>=8.0
