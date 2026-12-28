@@ -49,6 +49,12 @@ class BackupService:
 
         stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
         target = backups_dir() / f"{_BACKUP_PREFIX}{stamp}.db"
+        # dois backups no mesmo segundo não podem se sobrescrever
+        # (ex.: backup de segurança imediatamente após outro)
+        counter = 1
+        while target.exists():
+            target = backups_dir() / f"{_BACKUP_PREFIX}{stamp}_{counter}.db"
+            counter += 1
 
         # API de backup do SQLite: consistente mesmo com WAL ativo
         src_conn = sqlite3.connect(str(source))

@@ -38,6 +38,15 @@ class ArtistCard:
 
 
 @dataclass(frozen=True)
+class GenreCard:
+    """Linha da visão de gêneros (com contagem de músicas)."""
+
+    id: int
+    name: str
+    song_count: int
+
+
+@dataclass(frozen=True)
 class AlbumCard:
     """Linha da visão de álbuns (com contagens)."""
 
@@ -216,6 +225,30 @@ class CatalogRepository:
 
         stmt = select(Genre).where(func.normlower(Genre.name) == norm_lower(name))
         return self.session.scalars(stmt).first()
+
+    def genre_cards(self, text: str = "") -> list[GenreCard]:
+        """Gêneros com contagem de músicas (paginação da UI)."""
+        from ..database.connection import norm_lower
+
+        song_counts = (
+            select(Song.genre_id.label("gid"), func.count(Song.id).label("cnt"))
+            .where(Song.genre_id.is_not(None))
+            .group_by(Song.genre_id)
+            .subquery()
+        )
+        stmt = (
+            select(Genre, func.coalesce(song_counts.c.cnt, 0))
+            .outerjoin(song_counts, song_counts.c.gid == Genre.id)
+        )
+        if text and text.strip():
+            stmt = stmt.where(
+                func.normlower(Genre.name).like(f"%{norm_lower(text)}%")
+            )
+        stmt = stmt.order_by(Genre.name)
+        return [
+            GenreCard(id=genre.id, name=genre.name, song_count=int(total))
+            for genre, total in self.session.execute(stmt)
+        ]
 
     # ------------------------------------------------------------ CDs / HDs
 

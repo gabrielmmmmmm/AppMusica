@@ -13,8 +13,14 @@ from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from PySide6.QtCore import QAbstractTableModel, QModelIndex, Qt, QTimer
-from PySide6.QtGui import QAction, QSortFilterProxyModel
+from PySide6.QtCore import (
+    QAbstractTableModel,
+    QModelIndex,
+    QSortFilterProxyModel,
+    Qt,
+    QTimer,
+)
+from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QFrame,
@@ -56,6 +62,12 @@ class _RowModel(QAbstractTableModel):
     def set_rows(self, rows: Sequence[Any]) -> None:
         self.beginResetModel()
         self._rows = list(rows)
+        self.endResetModel()
+
+    def set_columns(self, columns: Sequence[Column]) -> None:
+        """Troca as colunas (ex.: tipo de entidade muda na página)."""
+        self.beginResetModel()
+        self._columns = list(columns)
         self.endResetModel()
 
     @property
@@ -305,9 +317,22 @@ class EntityTablePage(QWidget):
 
     def set_primary_button(self, button: QPushButton) -> None:
         """Anexa o botão de novo cadastro ao cabeçalho (chamado pela página)."""
+        self.add_header_widget(button)
+
+    def add_header_widget(self, widget: QWidget, index: int = 2) -> None:
+        """Insere um widget à direita do cabeçalho da página."""
         layout = self.layout()
         if layout is None:
             return
         header_layout = layout.itemAt(0).layout()
         if header_layout is not None:
-            header_layout.insertWidget(2, button)
+            header_layout.insertWidget(index, widget)
+
+    def set_columns(self, columns: Sequence[Column]) -> None:
+        """Troca as colunas da tabela (páginas com visões alternáveis)."""
+        self._columns = list(columns)
+        self._model.set_columns(self._columns)
+        header_view = self._table.horizontalHeader()
+        for i, column in enumerate(self._columns):
+            self._table.setColumnWidth(i, column.width)
+        header_view.setStretchLastSection(True)

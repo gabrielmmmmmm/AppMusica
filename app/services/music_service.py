@@ -440,6 +440,64 @@ class MusicService:
                 album.favorite = favorite
                 album.favorited_at = utcnow() if favorite else None
 
+    # ------------------------------------------------------------ gêneros
+
+    def create_genre(self, name: str) -> int:
+        """Cria um gênero novo; retorna o id (único sem acento/caixa)."""
+        name = str(name or "").strip()
+        if not name:
+            raise ValidationError("O nome do gênero é obrigatório.")
+        with session_scope() as session:
+            existing = session.scalars(
+                select(Genre).where(
+                    func.normlower(Genre.name) == norm_lower(name)
+                )
+            ).first()
+            if existing is not None:
+                raise ValidationError("Já existe um gênero com esse nome.")
+            genre = Genre(name=name)
+            session.add(genre)
+            session.flush()
+            genre_id = genre.id
+        log_action(AuditAction.INSERT, "genre", genre_id, details={"name": name})
+        return genre_id
+
+    def update_genre(self, genre_id: int, name: str) -> None:
+        name = str(name or "").strip()
+        if not name:
+            raise ValidationError("O nome do gênero é obrigatório.")
+        with session_scope() as session:
+            genre = session.get(Genre, genre_id)
+            if genre is None:
+                raise ValidationError("Gênero não encontrado.")
+            other = session.scalars(
+                select(Genre).where(
+                    func.normlower(Genre.name) == norm_lower(name),
+                    Genre.id != genre_id,
+                )
+            ).first()
+            if other is not None:
+                raise ValidationError("Já existe um gênero com esse nome.")
+            genre.name = name
+        log_action(AuditAction.UPDATE, "genre", genre_id, details={"name": name})
+
+    def delete_genre(self, genre_id: int) -> int:
+        """Exclui o gênero; as músicas apenas perdem o vínculo (SET NULL)."""
+        with session_scope() as session:
+            genre = session.get(Genre, genre_id)
+            if genre is None:
+                return 0
+            name = genre.name
+            linked = session.scalar(
+                select(func.count(Song.id)).where(Song.genre_id == genre_id)
+            ) or 0
+            session.delete(genre)
+        log_action(
+            AuditAction.DELETE, "genre", genre_id,
+            details={"name": name, "songs_unlinked": linked},
+        )
+        return linked
+
     # ------------------------------------------------------------ lookup/criação
 
     @staticmethod

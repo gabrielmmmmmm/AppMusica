@@ -167,6 +167,29 @@ class LibraryPage(QWidget):
         self._columns_button.clicked.connect(self._show_columns_menu)
         header.addWidget(self._columns_button)
 
+        # importar/exportar (Etapa 10)
+        self._import_button = QPushButton("Importar")
+        self._import_button.setIcon(
+            icons.icon("upload", theme.color("text_muted"), 15)
+        )
+        self._import_button.setToolTip(
+            "Importar músicas de um arquivo CSV ou Excel"
+        )
+        self._import_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._import_button.clicked.connect(self._import_library)
+        header.addWidget(self._import_button)
+
+        self._export_button = QPushButton("Exportar")
+        self._export_button.setIcon(
+            icons.icon("download", theme.color("text_muted"), 15)
+        )
+        self._export_button.setToolTip(
+            "Exportar as músicas filtradas para CSV ou Excel"
+        )
+        self._export_button.setCursor(Qt.CursorShape.PointingHandCursor)
+        self._export_button.clicked.connect(self._export_library)
+        header.addWidget(self._export_button)
+
         root.addLayout(header)
 
         # --- barra de busca + seleção ---
@@ -505,6 +528,12 @@ class LibraryPage(QWidget):
         self._save_preferences()
         self.refresh()
 
+    def set_page_size(self, size: int) -> None:
+        """Aplica o tamanho de página definido na página de Configurações."""
+        if size == self._page_size:
+            return
+        self._on_page_size_changed(size)
+
     # ------------------------------------------------------------ ordenação
 
     def _on_header_clicked(self, section: int) -> None:
@@ -776,6 +805,8 @@ class LibraryPage(QWidget):
             icon_name = {"table": "table", "list": "list", "cards": "grid"}[mode]
             button.setIcon(icons.icon(icon_name, color, 16))
         self._columns_button.setIcon(icons.icon("filter", theme.color("text_muted"), 15))
+        self._import_button.setIcon(icons.icon("upload", theme.color("text_muted"), 15))
+        self._export_button.setIcon(icons.icon("download", theme.color("text_muted"), 15))
         self._btn_favorite.setIcon(icons.icon("star", theme.color("amber"), 15))
         self._btn_delete.setIcon(icons.icon("trash", theme.color("red"), 15))
 
@@ -802,7 +833,72 @@ class LibraryPage(QWidget):
         if dialog.exec():
             self._window.notify_data_changed("songs")
 
-    def open_import_dialog(self) -> None:  # implementado na Etapa 10
-        method = getattr(self, "_open_import", None)
-        if callable(method):
-            method()
+    # ------------------------------------------------------------ import/export
+
+    def open_import_dialog(self) -> None:
+        """Abre o seletor de arquivo e o preview de importação."""
+        from PySide6.QtWidgets import QFileDialog
+
+        path, _selected = QFileDialog.getOpenFileName(
+            self,
+            "Importar músicas",
+            "",
+            "Arquivos de dados (*.csv *.xlsx);;CSV (*.csv);;"
+            "Excel (*.xlsx);;Todos os arquivos (*)",
+        )
+        if not path:
+            return
+        from ..dialogs.import_dialog import ImportDialog
+
+        dialog = ImportDialog(self._window, path, parent=self)
+        if dialog.exec():
+            self._page = 1
+            self.refresh()
+
+    def _import_library(self) -> None:
+        self.open_import_dialog()
+
+    def _export_library(self) -> None:
+        """Exporta as músicas (com os filtros atuais) para CSV ou Excel."""
+        from pathlib import Path
+
+        from PySide6.QtWidgets import QFileDialog
+
+        path, selected = QFileDialog.getSaveFileName(
+            self,
+            "Exportar músicas",
+            "biblioteca.csv",
+            "CSV (*.csv);;Excel (*.xlsx)",
+        )
+        if not path:
+            return
+        is_excel = path.lower().endswith((".xlsx", ".xlsm")) or (
+            "Excel" in selected and not path.lower().endswith(".csv")
+        )
+        if is_excel and not path.lower().endswith((".xlsx", ".xlsm")):
+            path += ".xlsx"
+        elif not is_excel and not path.lower().endswith(".csv"):
+            path += ".csv"
+
+        try:
+            from ...services.import_export_service import ImportExportService
+
+            service = ImportExportService()
+            rows = service.collect(self._filters)
+            if not rows:
+                self._window.show_message(
+                    "Nenhuma música para exportar com os filtros atuais.",
+                    4000,
+                )
+                return
+            if is_excel:
+                count = service.export_excel(path, rows)
+            else:
+                count = service.export_csv(path, rows)
+        except Exception:  # noqa: BLE001
+            logger.exception("Falha ao exportar para %s", path)
+            self._window.show_message("Erro ao exportar o arquivo.", 4000)
+            return
+        self._window.show_message(
+            f"{count} música(s) exportada(s) para {Path(path).name}"
+        )

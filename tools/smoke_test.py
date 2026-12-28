@@ -127,6 +127,66 @@ def main() -> int:
                 f"esperava 5 faixas, veio {albums_page._detail_tracks.count()}"
             )
 
+            # enriquecimento online (Etapa 9): botões + serviço offline
+            assert artists_page._btn_enrich.text() == "Buscar online"
+            assert albums_page._btn_enrich.text() == "Buscar online"
+            from app.services.enrichment_service import EnrichmentService
+
+            missing = EnrichmentService().propose_album(999_999)
+            assert not missing.has_fields, (
+                "id inexistente não deveria gerar sugestões"
+            )
+            assert EnrichmentService().propose_artist(999_999).fields == []
+
+            # CDs e HDs (Etapa 8): tabelas com contagens
+            window.navigate("cds")
+            cds_page = window._pages.get("cds")
+            assert cds_page is not None, "página de CDs não carregou"
+            cds_page.refresh()
+            assert len(cds_page._model.rows) == 1, (
+                f"esperava 1 CD, veio {len(cds_page._model.rows)}"
+            )
+            assert cds_page._model.rows[0].card.song_count == 5
+            assert cds_page._model.rows[0].condition == "—"
+
+            window.navigate("hard_drives")
+            drives_page = window._pages.get("hard_drives")
+            assert drives_page is not None, "página de HDs não carregou"
+            drives_page.refresh()
+            assert len(drives_page._model.rows) == 0
+            assert drives_page._stack.currentWidget() is drives_page._empty
+
+            # gêneros (Etapa 8b): tabela com contagem
+            window.navigate("genres")
+            genres_page = window._pages.get("genres")
+            assert genres_page is not None, "página de gêneros não carregou"
+            genres_page.refresh()
+            assert len(genres_page._model.rows) == 1, (
+                f"esperava 1 gênero, veio {len(genres_page._model.rows)}"
+            )
+            assert genres_page._model.rows[0].song_count == 5
+
+            # relatórios (Etapa 8e): KPIs + relatório por artista
+            window.navigate("reports")
+            reports_page = window._pages.get("reports")
+            assert reports_page is not None, "página de relatórios não carregou"
+            reports_page.refresh()
+            assert reports_page._kpis["songs"].text() == "5", (
+                f"KPI de músicas: {reports_page._kpis['songs'].text()}"
+            )
+            assert reports_page._kpis["artists"].text() == "1"
+            assert len(reports_page._model.rows) == 1
+            assert reports_page._model.rows[0].label == "Artista de Teste"
+            assert reports_page._model.rows[0].value == 5
+
+            # configurações (Etapa 8d): valores carregados
+            window.navigate("settings")
+            settings_page = window._pages.get("settings")
+            assert settings_page is not None, "página de configurações não carregou"
+            settings_page.refresh()
+            assert settings_page._page_size_combo.currentText() == "100"
+            assert settings_page._theme_combo.currentData() in ("dark", "light")
+
             # biblioteca: carrega, pagina e alterna visões
             window.navigate("library")
             lib = window._pages.get("library")
@@ -139,6 +199,10 @@ def main() -> int:
             lib.set_view_mode("list")
             lib.set_view_mode("cards")
             lib.set_view_mode("table")
+
+            # import/export (Etapa 10): botões presentes
+            assert lib._import_button.text() == "Importar"
+            assert lib._export_button.text() == "Exportar"
 
             # seleção múltipla + favoritar em lote (Etapa 5)
             from PySide6.QtCore import QItemSelectionModel as _QISM
@@ -159,6 +223,21 @@ def main() -> int:
 
                 favorited = [s.get(_Song, i).favorite for i in selected]
             assert all(favorited), f"favorito não gravou: {favorited}"
+
+            # favoritos (Etapa 8c): 2 músicas marcadas aparecem na página
+            window.navigate("favorites")
+            fav = window._pages.get("favorites")
+            assert fav is not None, "página de favoritos não carregou"
+            fav.refresh()
+            assert len(fav._model.rows) == 2, (
+                f"esperava 2 favoritos, veio {len(fav._model.rows)}"
+            )
+            fav._type_combo.setCurrentIndex(1)  # artistas
+            fav.refresh()
+            assert len(fav._model.rows) == 0, "nenhum artista favorito no seed"
+
+            window.navigate("library")
+            lib = window._pages["library"]
 
             lib._search_edit.setText("Música 3")
             # busca com debounce (280ms) + recarga

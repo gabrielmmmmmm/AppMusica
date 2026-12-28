@@ -267,6 +267,12 @@ class ArtistsPage(QWidget):
 
         actions = QHBoxLayout()
         actions.setSpacing(8)
+        self._btn_enrich = QPushButton("Buscar online")
+        self._btn_enrich.setIcon(icons.icon("globe", theme.color("text_muted"), 15))
+        self._btn_enrich.setToolTip(
+            "Consultar MusicBrainz/Wikipédia (nada é gravado sem autorização)"
+        )
+        self._btn_enrich.clicked.connect(self._enrich_current)
         self._btn_edit = QPushButton("Editar")
         self._btn_edit.setIcon(icons.icon("edit", theme.color("text_muted"), 15))
         self._btn_edit.clicked.connect(self._edit_current)
@@ -280,7 +286,7 @@ class ArtistsPage(QWidget):
         self._btn_delete.setObjectName("danger")
         self._btn_delete.setIcon(icons.icon("trash", theme.color("red"), 15))
         self._btn_delete.clicked.connect(self._delete_current)
-        for button in (self._btn_edit, self._btn_favorite,
+        for button in (self._btn_enrich, self._btn_edit, self._btn_favorite,
                        self._btn_songs, self._btn_delete):
             actions.addWidget(button)
         actions.addStretch(1)
@@ -459,6 +465,18 @@ class ArtistsPage(QWidget):
         if dialog.exec():
             self._window.notify_data_changed("artists")
 
+    def _enrich_current(self) -> None:
+        """Consulta online e aplica só o que o usuário autorizar."""
+        if self._current_artist_id is None:
+            return
+        from ..dialogs.enrich_dialog import run_enrichment
+
+        applied = run_enrichment(
+            self._window, "artist", self._current_artist_id, parent=self
+        )
+        if applied:
+            self._populate_detail(self._current_artist_id)
+
     def _toggle_favorite(self) -> None:
         if self._current_artist_id is None:
             return
@@ -602,6 +620,7 @@ class ArtistsPage(QWidget):
     def _on_theme_changed(self) -> None:
         muted = theme.color("text_muted")
         self._new_button.setIcon(icons.icon("plus", "#ffffff", 16))
+        self._btn_enrich.setIcon(icons.icon("globe", muted, 15))
         self._btn_edit.setIcon(icons.icon("edit", muted, 15))
         self._btn_songs.setIcon(icons.icon("music", muted, 15))
         self._btn_delete.setIcon(icons.icon("trash", theme.color("red"), 15))

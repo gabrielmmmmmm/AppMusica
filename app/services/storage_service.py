@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 
 from ..database.connection import norm_lower, session_scope
 from ..database.models import (
-    Album,
+    Artist,
     AuditAction,
     CD,
     CdCondition,
@@ -25,6 +25,7 @@ from ..database.models import (
     Song,
 )
 from .audit_service import log_action
+from .music_service import ValidationError
 
 logger = logging.getLogger(__name__)
 
@@ -42,10 +43,6 @@ DRIVE_TYPES: list[tuple[str, str]] = [
     (DriveType.SSD.value, "SSD"),
     (DriveType.EXTERNAL.value, "Externo"),
 ]
-
-
-class ValidationError(ValueError):
-    """Erro de validação com mensagem amigável."""
 
 
 @dataclass(frozen=True)
